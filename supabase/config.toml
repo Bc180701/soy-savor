@@ -35,3 +35,6 @@ verify_jwt = false
 
 [functions.catering-quote]
 verify_jwt = false
+
+[functions.validate-promo-code]
+verify_jwt = false

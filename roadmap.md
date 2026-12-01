@@ -24,3 +24,6 @@
 - [x] Align automatic ticket time with the working manual-print payload; 16 dispatcher and 2 manual-print tests passed, winter/summer ISO values match the Paris admin path, and both confirmation functions deployed. No existing order reprinted; physical output awaits the next restaurant ticket.
 - [x] Read kitchen/delivery/accounting print handlers, both payment confirmation branches, shared dispatcher, live database claim, queue writer, three PHP ticket renderers, admin setting and Bluetooth test. Manual printing now reads the saved slot independent of device timezone; all renderers share DST-aware formatting. 16 dispatcher tests, 3 manual tests and 12 isolated PHP render scenarios passed. Settings, paid records and real queues unchanged.
 - [ ] Publish/upload the additional manual-print change and PHP ticket templates with order-time.php on external hosting; no hosting deployment access used. Physical output remains unverified until the restaurant's next ticket.
+- [ ] Extend promo-code editor with restaurant, reserved-slot day/time/date, order-type, minimum spend and usage restrictions.
+- [ ] Enforce the same promo rules in the cart and before Stripe; preserve existing codes and test the AXEAU scenario.
+- [ ] Verify the admin editor and promo validation, then commit the changes.

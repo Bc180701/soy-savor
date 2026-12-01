@@ -1,0 +1,1 @@
+ALTER FUNCTION public.get_promo_code_usage_counts() SECURITY INVOKER;

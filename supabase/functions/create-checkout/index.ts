@@ -2,6 +2,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
 import Stripe from 'https://esm.sh/stripe@14.21.0';
+import { validatePromo } from '../_shared/validatePromo.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -128,6 +129,22 @@ serve(async (req) => {
     
     const supabase = createClient(supabaseUrl, supabaseServiceRoleKey);
     console.log('🚀 [STEP 10] Client Supabase initialisé');
+
+    // Recheck configured promo restrictions before any Stripe request.
+    if (promoCode) {
+      const articleSubtotal = items.reduce((sum: number, item: any) => sum + Math.round(Number(item.menuItem?.price) * 100) * Number(item.quantity), 0) / 100;
+      const result = await validatePromo(supabase, String(promoCode), String(clientEmail), {
+        restaurantId: targetRestaurantId, scheduledFor: String(scheduledFor || ''),
+        orderType: String(orderType), subtotal: articleSubtotal,
+      });
+      const extraDiscount = Number(requestBody.eventDessertDiscount || 0);
+      if (!result.valid || !Number.isFinite(extraDiscount) || extraDiscount < 0 ||
+          Math.abs(Number(discount) - (result.discountAmount ?? 0) - extraDiscount) > 0.011) {
+        return new Response(JSON.stringify({ code: 'promo_invalid', error: result.valid
+          ? 'La réduction a changé. Appliquez à nouveau le code promo.' : result.message }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+    }
 
     // Récupérer la clé Stripe
     console.log('🔑 [STEP 11] Récupération clé Stripe pour restaurant:', targetRestaurantId);
@@ -532,7 +549,7 @@ serve(async (req) => {
           console.log('📦 [STEP 19.6] Coupon Stripe créé pour réduction:', discount, '€ pour code', promoCode);
         } catch (couponError) {
           console.error('❌ Erreur création coupon Stripe:', couponError);
-          // Continue sans coupon si erreur
+          throw new Error('Impossible d’appliquer la réduction. Réessayez avant de payer.');
         }
       }
 

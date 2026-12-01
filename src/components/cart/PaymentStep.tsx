@@ -8,6 +8,7 @@ import { TipSelector } from "./TipSelector";
 import { PromoCodeSection } from "./PromoCodeSection";
 import { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
+import { parisScheduledFor } from '../../../supabase/functions/_shared/promoCodeRules';
 
 interface PaymentStepProps {
   items: CartItem[];
@@ -19,11 +20,15 @@ interface PaymentStepProps {
     code: string;
     discount: number;
     isPercentage: boolean;
+    maxDiscount?: number | null;
+    verificationNote?: string;
   } | null;
   setAppliedPromoCode: React.Dispatch<React.SetStateAction<{
     code: string;
     discount: number;
     isPercentage: boolean;
+    maxDiscount?: number | null;
+    verificationNote?: string;
   } | null>>;
   deliveryInfo: {
     orderType: "delivery" | "pickup";
@@ -45,6 +50,7 @@ interface PaymentStepProps {
   eventDate?: string; // Date de l'événement si commande événement (ex: "2025-12-24")
   eventDessertDiscount?: number; // Réduction des desserts offerts
   eventName?: string | null; // Nom de l'événement
+  restaurantId?: string;
 }
 
 export const PaymentStep = ({
@@ -63,7 +69,8 @@ export const PaymentStep = ({
   setTip,
   eventDate,
   eventDessertDiscount = 0,
-  eventName
+  eventName,
+  restaurantId
 }: PaymentStepProps) => {
   const { toast } = useToast();
   const allergyOptions = [
@@ -100,6 +107,7 @@ export const PaymentStep = ({
         appliedPromoCode={appliedPromoCode} 
         setAppliedPromoCode={setAppliedPromoCode}
         userEmail={deliveryInfo.email}
+        context={{ restaurantId: restaurantId ?? '', scheduledFor: parisScheduledFor(deliveryInfo.pickupTime, eventDate), orderType: deliveryInfo.orderType, subtotal }}
       />
       
       <OrderSummaryDetails

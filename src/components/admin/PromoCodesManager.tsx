@@ -23,8 +23,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { supabase } from "@/integrations/supabase/client";
+import { PromoCodeConditions, promoDefaults } from './PromoCodeConditions';
+import type { PromoRules } from '../../../supabase/functions/_shared/promoCodeRules';
 
-interface PromoCode {
+interface PromoCode extends PromoRules {
   id: string;
   code: string;
   discount_percentage: number;
@@ -41,12 +43,8 @@ const PromoCodesManager = () => {
   const [editingCode, setEditingCode] = useState<PromoCode | null>(null);
   const { toast } = useToast();
 
-  const [formData, setFormData] = useState({
-    code: '',
-    discount_percentage: 10,
-    is_active: true,
-    usage_limit: null as number | null
-  });
+  const [formData, setFormData] = useState<PromoRules>({ ...promoDefaults });
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     loadPromoCodes();
@@ -55,13 +53,14 @@ const PromoCodesManager = () => {
   const loadPromoCodes = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('promotion_codes')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-      setPromoCodes(data || []);
+      const [codes, usage] = await Promise.all([
+        supabase.from('promotion_codes').select('*').order('created_at', { ascending: false }),
+        supabase.rpc('get_promo_code_usage_counts'),
+      ]);
+      if (codes.error) throw codes.error;
+      if (usage.error) throw usage.error;
+      const counts = new Map((usage.data ?? []).map(row => [row.code, Number(row.uses)]));
+      setPromoCodes((codes.data ?? []).map(row => ({ ...row, used_count: counts.get(row.code) ?? 0 })));
     } catch (error) {
       console.error('Erreur lors du chargement des codes promo:', error);
       toast({
@@ -75,23 +74,13 @@ const PromoCodesManager = () => {
   };
 
   const resetForm = () => {
-    setFormData({
-      code: '',
-      discount_percentage: 10,
-      is_active: true,
-      usage_limit: null
-    });
+    setFormData({ ...promoDefaults });
     setEditingCode(null);
   };
 
   const handleEdit = (promoCode: PromoCode) => {
     setEditingCode(promoCode);
-    setFormData({
-      code: promoCode.code,
-      discount_percentage: promoCode.discount_percentage,
-      is_active: promoCode.is_active,
-      usage_limit: promoCode.usage_limit
-    });
+    setFormData({ ...promoDefaults, ...promoCode });
     setIsDialogOpen(true);
   };
 
@@ -107,16 +96,29 @@ const PromoCodesManager = () => {
       return;
     }
 
+    if ((!!formData.start_time !== !!formData.end_time) ||
+      (formData.start_time && formData.end_time && formData.start_time > formData.end_time) ||
+      (formData.start_date && formData.end_date && formData.start_date > formData.end_date)) {
+      toast({ title: 'Période invalide', description: 'Vérifiez les dates et renseignez les deux horaires dans l’ordre.', variant: 'destructive' });
+      return;
+    }
+    const payload: PromoRules = {
+      code: formData.code, is_active: formData.is_active, discount_percentage: formData.discount_percentage,
+      discount_amount: formData.discount_amount, max_discount: formData.max_discount, min_order: formData.min_order,
+      restaurant_ids: formData.restaurant_ids, applicable_days: formData.applicable_days,
+      start_time: formData.start_time, end_time: formData.end_time, start_date: formData.start_date,
+      end_date: formData.end_date, order_types: formData.order_types, usage_limit: formData.usage_limit,
+      per_email_limit: formData.per_email_limit, first_order_only: formData.first_order_only,
+      verification_note: formData.verification_note,
+    };
+    payload.code = formData.code.trim().toUpperCase();
+    if (payload.code === 'BIENVENUE') { payload.first_order_only = true; payload.per_email_limit = 1; }
+    setSaving(true);
     try {
       if (editingCode) {
         const { error } = await supabase
           .from('promotion_codes')
-          .update({
-            code: formData.code.toUpperCase(),
-            discount_percentage: formData.discount_percentage,
-            is_active: formData.is_active,
-            usage_limit: formData.usage_limit
-          })
+          .update(payload)
           .eq('id', editingCode.id);
 
         if (error) throw error;
@@ -128,12 +130,7 @@ const PromoCodesManager = () => {
       } else {
         const { error } = await supabase
           .from('promotion_codes')
-          .insert({
-            code: formData.code.toUpperCase(),
-            discount_percentage: formData.discount_percentage,
-            is_active: formData.is_active,
-            usage_limit: formData.usage_limit
-          });
+          .insert(payload);
 
         if (error) throw error;
 
@@ -155,7 +152,7 @@ const PromoCodesManager = () => {
           : "Impossible de sauvegarder le code promo",
         variant: "destructive"
       });
-    }
+    } finally { setSaving(false); }
   };
 
   const handleDelete = async (id: string) => {
@@ -222,12 +219,12 @@ const PromoCodesManager = () => {
           if (!open) resetForm();
         }}>
           <DialogTrigger asChild>
-            <Button className="bg-gold-600 hover:bg-gold-700">
+            <Button>
               <Plus className="h-4 w-4 mr-2" />
               Nouveau code
             </Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="sm:max-w-2xl max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
                 {editingCode ? 'Modifier le code promo' : 'Créer un code promo'}
@@ -248,14 +245,16 @@ const PromoCodesManager = () => {
               </div>
 
               <div>
-                <Label htmlFor="discount">Réduction (%)</Label>
+                <Label className="flex items-center gap-3 mb-3"><Switch checked={formData.discount_amount != null} onCheckedChange={checked => setFormData(prev => ({ ...prev, discount_amount: checked ? 5 : null }))} />Réduction en euros</Label>
+                <Label htmlFor="discount">{formData.discount_amount == null ? 'Réduction (%)' : 'Réduction (€)'}</Label>
                 <Input
                   id="discount"
                   type="number"
-                  min="1"
-                  max="100"
-                  value={formData.discount_percentage}
-                  onChange={(e) => setFormData(prev => ({ ...prev, discount_percentage: parseInt(e.target.value) || 0 }))}
+                  min={formData.discount_amount == null ? 1 : 0.01}
+                  max={formData.discount_amount == null ? 100 : undefined}
+                  step={formData.discount_amount == null ? 1 : 0.01}
+                  value={formData.discount_amount ?? formData.discount_percentage}
+                  onChange={(e) => setFormData(prev => ({ ...prev, [prev.discount_amount == null ? 'discount_percentage' : 'discount_amount']: Number(e.target.value) }))}
                   required
                 />
               </div>
@@ -275,6 +274,8 @@ const PromoCodesManager = () => {
                 />
               </div>
 
+              <PromoCodeConditions rules={formData} update={patch => setFormData(prev => ({ ...prev, ...patch }))} />
+
               <div className="flex items-center space-x-2">
                 <Switch
                   checked={formData.is_active}
@@ -287,8 +288,8 @@ const PromoCodesManager = () => {
                 <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
                   Annuler
                 </Button>
-                <Button type="submit" className="bg-gold-600 hover:bg-gold-700">
-                  {editingCode ? 'Mettre à jour' : 'Créer'}
+                <Button type="submit" disabled={saving}>
+                  {saving ? 'Enregistrement…' : editingCode ? 'Mettre à jour' : 'Créer'}
                 </Button>
               </div>
             </form>
@@ -318,10 +319,16 @@ const PromoCodesManager = () => {
                       <code className="bg-muted px-2 py-1 rounded font-mono">
                         {promo.code}
                       </code>
+                      <p className="text-xs text-muted-foreground mt-2">
+                        {promo.applicable_days?.length ? promo.applicable_days.map(d => ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'][d]).join(' · ') : 'Tous les jours'}
+                        {promo.start_time && ` · ${promo.start_time.slice(0, 5)}–${promo.end_time?.slice(0, 5)}`}
+                        {promo.min_order ? ` · dès ${promo.min_order} €` : ' · sans minimum'}
+                        {` · ${promo.per_email_limit ?? '∞'} / e-mail`}
+                      </p>
                     </TableCell>
                     <TableCell>
                       <Badge variant="secondary">
-                        -{promo.discount_percentage}%
+                        -{promo.discount_amount ?? promo.discount_percentage}{promo.discount_amount == null ? '%' : ' €'}
                       </Badge>
                     </TableCell>
                     <TableCell>
@@ -341,6 +348,8 @@ const PromoCodesManager = () => {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleEdit(promo)}
+                          aria-label={`Modifier ${promo.code}`}
+                          title={`Modifier ${promo.code}`}
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
@@ -348,7 +357,9 @@ const PromoCodesManager = () => {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDelete(promo.id)}
-                          className="text-red-600 hover:text-red-800"
+                          className="text-destructive hover:text-destructive"
+                          aria-label={`Supprimer ${promo.code}`}
+                          title={`Supprimer ${promo.code}`}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>

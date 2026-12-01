@@ -120,136 +120,15 @@ export const calculateDeliveryFee = (subtotal: number): number => {
 };
 
 // Enhanced promo code validation with single-use per email check
-export const validatePromoCode = async (code: string, email?: string): Promise<{ 
-  valid: boolean; 
-  discount?: number; 
-  isPercentage?: boolean;
-  message?: string;
-}> => {
+export const validatePromoCode = async (code: string, email: string | undefined, context: import('../../supabase/functions/_shared/promoCodeRules').PromoContext): Promise<import('../../supabase/functions/_shared/promoCodeRules').PromoResult> => {
   try {
-    const upperCode = code.toUpperCase();
-    
-    console.log("🔍 validatePromoCode appelé avec:", { code: upperCode, email, hasEmail: !!email });
-    
-    // D'abord vérifier dans promotion_codes (système simple)
-    const { data: promotionCode, error: promoCodeError } = await supabase
-      .from('promotion_codes')
-      .select('*')
-      .eq('code', upperCode)
-      .eq('is_active', true)
-      .maybeSingle();
-
-    if (promotionCode) {
-      console.log("💳 Code promo trouvé dans promotion_codes:", promotionCode);
-      
-      // TOUJOURS vérifier l'usage dans promo_code_usage si email fourni
-      if (email) {
-        const { data: usage, error: usageError } = await supabase
-          .from('promo_code_usage')
-          .select('*')
-          .eq('promo_code', upperCode)
-          .eq('user_email', email)
-          .maybeSingle();
-
-        console.log("🔍 Vérification usage pour email", email, ":", { usage, usageError });
-
-        if (usage) {
-          console.log("❌ BLOCAGE: Code déjà utilisé par cet email!");
-          return { 
-            valid: false, 
-            message: "Vous avez déjà utilisé ce code promo avec cette adresse email" 
-          };
-        }
-        
-        // Pour le code BIENVENUE : vérifier que c'est bien la première commande
-        if (upperCode === 'BIENVENUE') {
-          const { data: previousOrders, error: ordersError } = await supabase
-            .from('orders')
-            .select('id')
-            .eq('client_email', email)
-            .neq('payment_status', 'pending')
-            .limit(1);
-
-          console.log("🔍 Vérification première commande pour", email, ":", { previousOrders, ordersError });
-
-          if (previousOrders && previousOrders.length > 0) {
-            console.log("❌ BLOCAGE: Ce n'est pas la première commande!");
-            return { 
-              valid: false, 
-              message: "Le code BIENVENUE est réservé à votre toute première commande" 
-            };
-          }
-        }
-        
-        console.log("✅ Aucun usage trouvé, code valide pour cet email");
-      }
-
-      // Vérifier la limite d'usage globale
-      if (promotionCode.usage_limit && promotionCode.used_count >= promotionCode.usage_limit) {
-        return { 
-          valid: false, 
-          message: "Ce code promo a atteint sa limite d'utilisation" 
-        };
-      }
-
-      return {
-        valid: true,
-        discount: promotionCode.discount_percentage,
-        isPercentage: true,
-        message: "Code promo appliqué avec succès"
-      };
-    }
-
-    // Sinon vérifier dans promotions (système avancé avec dates)
-    const { data: promotion, error: promotionError } = await supabase
-      .from('promotions')
-      .select('*')
-      .eq('code', upperCode)
-      .maybeSingle();
-
-    if (promotionError || !promotion) {
-      console.error("Error validating promo code:", promotionError);
-      return { valid: false, message: "Code promo invalide" };
-    }
-    
-    console.log("💳 Code promo trouvé dans promotions:", promotion);
-    
-    // Vérifier les dates
-    const now = new Date();
-    const startDate = new Date(promotion.start_date);
-    const endDate = new Date(promotion.end_date);
-    
-    if (now < startDate || now > endDate) {
-      return { valid: false, message: "Ce code promo a expiré ou n'est pas encore actif" };
-    }
-
-    // Vérifier l'usage unique si applicable
-    if (promotion.is_one_time_use === true && email) {
-      const { data: usageData, error: usageError } = await supabase
-        .from('promo_code_usage')
-        .select('id')
-        .eq('promo_code', upperCode)
-        .eq('user_email', email);
-      
-      console.log("🔍 Vérification usage pour email", email, ":", { usageData, usageError });
-      
-      if (usageData && usageData.length > 0) {
-        return { 
-          valid: false, 
-          message: "Vous avez déjà utilisé ce code promo" 
-        };
-      }
-    }
-    
-    return { 
-      valid: true, 
-      discount: promotion.discount, 
-      isPercentage: promotion.is_percentage,
-      message: "Code promo appliqué avec succès"
-    };
-  } catch (error) {
-    console.error("Error validating promo code:", error);
-    return { valid: false, message: "Erreur lors de la validation du code promo" };
+    const { data, error } = await supabase.functions.invoke('validate-promo-code', {
+      body: { ...context, code: code.trim().toUpperCase(), email: email?.trim() || '' },
+    });
+    if (error || !data) return { valid: false, message: "Impossible de vérifier le code promo. Réessayez." };
+    return data;
+  } catch {
+    return { valid: false, message: "Impossible de vérifier le code promo. Réessayez." };
   }
 };
 

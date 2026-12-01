@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TicketPercent, X, Loader2, CheckCircle } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
-import { validatePromoCode, recordPromoCodeUsage } from "@/services/deliveryService";
+import { validatePromoCode } from "@/services/deliveryService";
+import type { PromoContext } from '../../../supabase/functions/_shared/promoCodeRules';
 import { formatEuro } from "@/utils/formatters";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -13,16 +14,21 @@ interface PromoCodeSectionProps {
     code: string;
     discount: number;
     isPercentage: boolean;
+    maxDiscount?: number | null;
+    verificationNote?: string;
   } | null;
   setAppliedPromoCode: React.Dispatch<React.SetStateAction<{
     code: string;
     discount: number;
     isPercentage: boolean;
+    maxDiscount?: number | null;
+    verificationNote?: string;
   } | null>>;
   userEmail?: string;
+  context: PromoContext;
 }
 
-export const PromoCodeSection = ({ appliedPromoCode, setAppliedPromoCode, userEmail }: PromoCodeSectionProps) => {
+export const PromoCodeSection = ({ appliedPromoCode, setAppliedPromoCode, userEmail, context }: PromoCodeSectionProps) => {
   const [promoCode, setPromoCode] = useState<string>("");
   const [promoCodeLoading, setPromoCodeLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>("");
@@ -38,6 +44,19 @@ export const PromoCodeSection = ({ appliedPromoCode, setAppliedPromoCode, userEm
     checkAuth();
   }, []);
 
+  useEffect(() => {
+    if (!appliedPromoCode) return;
+    let active = true;
+    validatePromoCode(appliedPromoCode.code, userEmail, context).then(result => {
+      if (!active) return;
+      if (!result.valid) {
+        setAppliedPromoCode(null);
+        setErrorMessage(result.message);
+      }
+    });
+    return () => { active = false; };
+  }, [userEmail, context.restaurantId, context.scheduledFor, context.orderType, context.subtotal, appliedPromoCode?.code]);
+
   const handleApplyPromoCode = async () => {
     if (!promoCode.trim()) return;
     
@@ -47,20 +66,17 @@ export const PromoCodeSection = ({ appliedPromoCode, setAppliedPromoCode, userEm
     setErrorMessage(""); // Clear previous errors
     
     try {
-      const result = await validatePromoCode(promoCode.trim(), userEmail);
+      const result = await validatePromoCode(promoCode.trim(), userEmail, context);
       
       console.log("📋 Résultat validation:", result);
       
       if (result.valid && result.discount !== undefined) {
-        // If validation is successful, record the usage if we have a user email
-        if (userEmail) {
-          await recordPromoCodeUsage(promoCode.trim(), userEmail);
-        }
-        
         setAppliedPromoCode({
           code: promoCode.toUpperCase(),
           discount: result.discount,
-          isPercentage: result.isPercentage || false
+          isPercentage: result.isPercentage || false,
+          maxDiscount: result.maxDiscount,
+          verificationNote: result.verificationNote
         });
         
         setErrorMessage(""); // Clear any errors
@@ -138,6 +154,8 @@ export const PromoCodeSection = ({ appliedPromoCode, setAppliedPromoCode, userEm
                     ? `Réduction de ${appliedPromoCode.discount}%`
                     : `Réduction de ${formatEuro(appliedPromoCode.discount)}`}
                 </p>
+                {appliedPromoCode.verificationNote && <p className="text-sm text-foreground mt-1">{appliedPromoCode.verificationNote}</p>}
+                {appliedPromoCode.maxDiscount != null && <p className="text-sm text-muted-foreground">Plafond : {formatEuro(appliedPromoCode.maxDiscount)}</p>}
               </div>
             </div>
             <Button 

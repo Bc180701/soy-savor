@@ -5,7 +5,8 @@ import { useCart, useCartTotal } from "@/hooks/use-cart";
 import { useToast } from "@/components/ui/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { getUserContactInfo } from "@/services/profileService";
-import { checkPostalCodeDelivery, calculateDeliveryFee } from "@/services/deliveryService";
+import { checkPostalCodeDelivery, calculateDeliveryFee, validatePromoCode } from "@/services/deliveryService";
+import { parisScheduledFor } from '../../supabase/functions/_shared/promoCodeRules';
 import { CartStep } from "@/components/cart/CartStep";
 import { DeliveryStep } from "@/components/cart/DeliveryStep";
 import { PaymentStep } from "@/components/cart/PaymentStep";
@@ -93,6 +94,8 @@ const PanierContent = () => {
     code: string;
     discount: number;
     isPercentage: boolean;
+    maxDiscount?: number | null;
+    verificationNote?: string;
   } | null>(null);
   
   // Cart extras state
@@ -155,11 +158,11 @@ const PanierContent = () => {
   const subtotal = cartTotal;
 
   // Calculate discount if promo code is applied
-  const discount = appliedPromoCode 
+  const discount = Math.round(Math.min(subtotal, appliedPromoCode?.maxDiscount ?? Infinity, appliedPromoCode
     ? appliedPromoCode.isPercentage 
       ? (subtotal * appliedPromoCode.discount / 100)
       : appliedPromoCode.discount
-    : 0;
+    : 0) * 100) / 100;
 
   // Calculer la réduction des desserts offerts par l'événement
   const eventDessertDiscount = calculateDessertDiscount(items);
@@ -355,17 +358,7 @@ const PanierContent = () => {
       }
 
       // Date/heure choisie (date d'événement si applicable)
-      const [hours, minutes] = deliveryInfo.pickupTime?.split(':') || ["12", "00"];
-      let localISOString: string;
-      if (eventInfo.hasEventProducts && eventInfo.eventDate) {
-        localISOString = `${eventInfo.eventDate}T${hours}:${minutes}:00`;
-      } else {
-        const today = new Date();
-        const year = today.getFullYear();
-        const month = String(today.getMonth() + 1).padStart(2, '0');
-        const day = String(today.getDate()).padStart(2, '0');
-        localISOString = `${year}-${month}-${day}T${hours}:${minutes}:00`;
-      }
+      const localISOString = parisScheduledFor(deliveryInfo.pickupTime, eventInfo.hasEventProducts ? eventInfo.eventDate : undefined);
       scheduledForLog = localISOString;
       console.log("📅 Heure sélectionnée pour checkout (sans conversion):", localISOString);
 
@@ -447,6 +440,17 @@ const PanierContent = () => {
         }
       }
 
+      if (appliedPromoCode) {
+        const result = await withTimeout(validatePromoCode(appliedPromoCode.code, deliveryInfo.email, {
+          restaurantId: cartRestaurant?.id ?? '', scheduledFor: localISOString, orderType: deliveryInfo.orderType, subtotal,
+        }), 15000);
+        if (!result.valid || Math.abs((result.discountAmount ?? 0) - discount) > 0.01) {
+          setAppliedPromoCode(null);
+          logCheckoutAttempt('promo_invalid', result.message, startedAt, localISOString);
+          showCheckoutPopup('Code promo à vérifier', result.valid ? 'La réduction a changé. Appliquez à nouveau votre code avant de payer.' : result.message);
+          return;
+        }
+      }
       const finalOrderTotal = subtotal + tax + deliveryFee + tip - discount - eventDessertDiscount;
       
       let data: any;
@@ -462,6 +466,7 @@ const PanierContent = () => {
               tip,
               discount: discount + eventDessertDiscount,
               promoCode: appliedPromoCode?.code,
+              eventDessertDiscount,
               total: finalOrderTotal,
               orderType: deliveryInfo.orderType,
               clientName: deliveryInfo.name,
@@ -470,7 +475,7 @@ const PanierContent = () => {
               deliveryStreet: deliveryInfo.street,
               deliveryCity: deliveryInfo.city,
               deliveryPostalCode: deliveryInfo.postalCode,
-              customerNotes: deliveryInfo.notes || '',
+              customerNotes: [deliveryInfo.notes, appliedPromoCode?.verificationNote].filter(Boolean).join('\n'),
               scheduledFor: localISOString,
               restaurantId: cartRestaurant?.id,
               cartExtras: cartExtras,
@@ -512,6 +517,10 @@ const PanierContent = () => {
         if (body?.unavailable_products) {
           logCheckoutAttempt('product_unavailable', body.error, startedAt, localISOString);
           showCheckoutPopup("Produit indisponible", body.error || "Un produit de votre panier n'est plus disponible.", 'cart');
+        } else if (body?.code === 'promo_invalid') {
+          setAppliedPromoCode(null);
+          logCheckoutAttempt('promo_invalid', body.error, startedAt, localISOString);
+          showCheckoutPopup('Code promo refusé', body.error);
         } else {
           logCheckoutAttempt('checkout_error', body?.details || body?.error || error?.message, startedAt, localISOString);
           showCheckoutPopup(
@@ -597,6 +606,7 @@ const PanierContent = () => {
             eventDate={eventInfo.hasEventProducts ? eventInfo.eventDate : undefined}
             eventDessertDiscount={eventDessertDiscount}
             eventName={eventInfo.eventName}
+            restaurantId={cartRestaurant?.id}
           />
         );
       default:

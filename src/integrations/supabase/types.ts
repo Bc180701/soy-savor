@@ -1180,35 +1180,74 @@ export type Database = {
       }
       promotion_codes: {
         Row: {
+          applicable_days: number[]
           code: string
           created_at: string
+          discount_amount: number | null
           discount_percentage: number
+          end_date: string | null
+          end_time: string | null
+          first_order_only: boolean
           id: string
           is_active: boolean
+          max_discount: number | null
+          min_order: number
+          order_types: string[]
+          per_email_limit: number | null
+          restaurant_ids: string[]
+          start_date: string | null
+          start_time: string | null
           updated_at: string
           usage_limit: number | null
           used_count: number
+          verification_note: string
         }
         ComputedFields: never
         Insert: {
+          applicable_days?: number[]
           code: string
           created_at?: string
+          discount_amount?: number | null
           discount_percentage: number
+          end_date?: string | null
+          end_time?: string | null
+          first_order_only?: boolean
           id?: string
           is_active?: boolean
+          max_discount?: number | null
+          min_order?: number
+          order_types?: string[]
+          per_email_limit?: number | null
+          restaurant_ids?: string[]
+          start_date?: string | null
+          start_time?: string | null
           updated_at?: string
           usage_limit?: number | null
           used_count?: number
+          verification_note?: string
         }
         Update: {
+          applicable_days?: number[]
           code?: string
           created_at?: string
+          discount_amount?: number | null
           discount_percentage?: number
+          end_date?: string | null
+          end_time?: string | null
+          first_order_only?: boolean
           id?: string
           is_active?: boolean
+          max_discount?: number | null
+          min_order?: number
+          order_types?: string[]
+          per_email_limit?: number | null
+          restaurant_ids?: string[]
+          start_date?: string | null
+          start_time?: string | null
           updated_at?: string
           usage_limit?: number | null
           used_count?: number
+          verification_note?: string
         }
         Relationships: []
       }
@@ -1974,6 +2013,13 @@ export type Database = {
             }
             Returns: string
           }
+      get_promo_code_usage_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          code: string
+          uses: number
+        }[]
+      }
       has_role: {
         Args: {
           role: Database["public"]["Enums"]["user_role"]
