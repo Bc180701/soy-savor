@@ -41,6 +41,10 @@ const TimeSlotSelector = ({
   const [timeSlots, setTimeSlots] = useState<TimeOption[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(selectedTime || null);
   const [isLoading, setIsLoading] = useState(true);
+  // Toujours lire le créneau courant (l'actualisation périodique garde sinon une ancienne valeur)
+  const selectedTimeRef = useRef<string | undefined>(selectedTime);
+  selectedTimeRef.current = selectedTime;
+  const userPickedRef = useRef(false);
   const [isOpen, setIsOpen] = useState(false);
   const [todayOpeningHours, setTodayOpeningHours] = useState<{
     is_open: boolean;
@@ -342,7 +346,9 @@ const TimeSlotSelector = ({
       setTimeSlots(slots);
       
       // Auto-select first available slot
-      if (!selectedTime || !slots.some((slot) => slot.value === selectedTime && !slot.disabled)) {
+      const currentSel = selectedTimeRef.current;
+      if (!currentSel || !slots.some((slot) => slot.value === currentSel && !slot.disabled)) {
+        if (userPickedRef.current) { userPickedRef.current = false; setSelectedSlot(null); onSelect(''); return; }
         const firstAvailable = slots.find((slot) => !slot.disabled);
         if (firstAvailable) {
           setSelectedSlot(firstAvailable.value);
@@ -519,10 +525,18 @@ const TimeSlotSelector = ({
     setTimeSlots(slots);
 
     // Sélectionner automatiquement le premier créneau disponible si aucun n'est sélectionné
-    const selectedStillValid = !!selectedTime && slots.some((slot) => slot.value === selectedTime && !slot.disabled);
+    const currentSel = selectedTimeRef.current;
+    const selectedStillValid = !!currentSel && slots.some((slot) => slot.value === currentSel && !slot.disabled);
+    if (!selectedStillValid && userPickedRef.current) {
+      // Ne jamais remplacer en silence un choix du client par le premier créneau
+      userPickedRef.current = false;
+      setSelectedSlot(null);
+      onSelect('');
+      return;
+    }
     if (!selectedStillValid) {
       const firstAvailable = slots.find((slot) => !slot.disabled);
-      if (!firstAvailable && selectedTime) {
+      if (!firstAvailable && currentSel) {
         setSelectedSlot(null);
         onSelect('');
       }
@@ -535,6 +549,7 @@ const TimeSlotSelector = ({
   };
 
   const handleTimeSelect = (time: string) => {
+    userPickedRef.current = true;
     setSelectedSlot(time);
     onSelect(time);
   };
