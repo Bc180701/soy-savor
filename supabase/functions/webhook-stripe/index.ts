@@ -1,3 +1,4 @@
+import { resolveStripeKey } from '../_shared/stripeKey.ts';
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
 import Stripe from 'https://esm.sh/stripe@14.21.0';
@@ -258,17 +259,11 @@ serve(async (req) => {
       
       try {
         console.log(`🔑 Récupération clé Stripe pour restaurant ${restaurantId}...`);
-        const { data: keyData, error: keyError } = await supabase.functions.invoke('get-stripe-key', {
-          body: { restaurantId }
-        });
-
-        if (keyError || !keyData?.stripeKey) {
-          console.error('❌ Impossible de récupérer la clé Stripe:', keyError);
-          throw new Error('Clé Stripe introuvable');
-        }
+        const resolvedKey = await resolveStripeKey(supabase, restaurantId);
+        if (!resolvedKey) throw new Error('Configuration Stripe indisponible');
 
         console.log('✅ Clé Stripe récupérée');
-        stripe = new Stripe(keyData.stripeKey, {
+        stripe = new Stripe(resolvedKey, {
           apiVersion: '2023-10-16',
         });
 

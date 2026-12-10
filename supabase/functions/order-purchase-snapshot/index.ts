@@ -1,3 +1,4 @@
+import { resolveStripeKey } from '../_shared/stripeKey.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import Stripe from 'https://esm.sh/stripe@14.21.0';
@@ -28,8 +29,7 @@ Deno.serve(async req => {
       return respond({ items: summary });
     }
     // Use the restaurant's existing Stripe configuration only on the server.
-    const { data: restaurant } = await client.from('restaurants').select('settings').eq('id', order.restaurant_id).single();
-    const key = restaurant?.settings?.stripe_secret_key;
+    const key = await resolveStripeKey(client, order.restaurant_id);
     if (!key) return respond({ error: 'Payment configuration unavailable' }, 503);
     const stripe = new Stripe(key, { apiVersion: '2023-10-16' });
     const lines: any[] = [];

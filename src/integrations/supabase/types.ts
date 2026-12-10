@@ -170,7 +170,7 @@ export type Database = {
             foreignKeyName: "categories_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
-            referencedRelation: "restaurants"
+            referencedRelation: "restaurants_private"
             referencedColumns: ["id"]
           },
         ]
@@ -359,7 +359,7 @@ export type Database = {
             foreignKeyName: "day_based_promotions_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
-            referencedRelation: "restaurants"
+            referencedRelation: "restaurants_private"
             referencedColumns: ["id"]
           },
         ]
@@ -401,7 +401,7 @@ export type Database = {
             foreignKeyName: "delivery_access_codes_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
-            referencedRelation: "restaurants"
+            referencedRelation: "restaurants_private"
             referencedColumns: ["id"]
           },
         ]
@@ -437,7 +437,7 @@ export type Database = {
             foreignKeyName: "delivery_locations_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
-            referencedRelation: "restaurants"
+            referencedRelation: "restaurants_private"
             referencedColumns: ["id"]
           },
         ]
@@ -811,7 +811,7 @@ export type Database = {
             foreignKeyName: "orders_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
-            referencedRelation: "restaurants"
+            referencedRelation: "restaurants_private"
             referencedColumns: ["id"]
           },
           {
@@ -1060,7 +1060,7 @@ export type Database = {
             foreignKeyName: "products_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
-            referencedRelation: "restaurants"
+            referencedRelation: "restaurants_private"
             referencedColumns: ["id"]
           },
         ]
@@ -1306,7 +1306,7 @@ export type Database = {
             foreignKeyName: "promotions_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
-            referencedRelation: "restaurants"
+            referencedRelation: "restaurants_private"
             referencedColumns: ["id"]
           },
         ]
@@ -1348,7 +1348,7 @@ export type Database = {
             foreignKeyName: "push_subscriptions_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
-            referencedRelation: "restaurants"
+            referencedRelation: "restaurants_private"
             referencedColumns: ["id"]
           },
           {
@@ -1431,7 +1431,7 @@ export type Database = {
             foreignKeyName: "restaurant_closures_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
-            referencedRelation: "restaurants"
+            referencedRelation: "restaurants_private"
             referencedColumns: ["id"]
           },
         ]
@@ -1476,7 +1476,7 @@ export type Database = {
             foreignKeyName: "restaurant_opening_hours_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
-            referencedRelation: "restaurants"
+            referencedRelation: "restaurants_private"
             referencedColumns: ["id"]
           },
         ]
@@ -1646,6 +1646,52 @@ export type Database = {
           },
         ]
       }
+      restaurants_private: {
+        Row: {
+          address: string | null
+          city: string | null
+          created_at: string | null
+          delivery_phone: string | null
+          email: string | null
+          id: string
+          is_active: boolean
+          name: string
+          phone: string | null
+          postal_code: string | null
+          settings: Json | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          city?: string | null
+          created_at?: string | null
+          delivery_phone?: string | null
+          email?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          phone?: string | null
+          postal_code?: string | null
+          settings?: Json | null
+          updated_at?: string | null
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          created_at?: string | null
+          delivery_phone?: string | null
+          email?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          phone?: string | null
+          postal_code?: string | null
+          settings?: Json | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       reviews: {
         Row: {
           comment: string | null
@@ -1769,7 +1815,7 @@ export type Database = {
             foreignKeyName: "special_events_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
-            referencedRelation: "restaurants"
+            referencedRelation: "restaurants_private"
             referencedColumns: ["id"]
           },
         ]
@@ -1953,6 +1999,52 @@ export type Database = {
           email?: string | null
           id?: string | null
           last_sign_in_at?: string | null
+        }
+        Relationships: []
+      }
+      restaurants_sanitized_legacy: {
+        Row: {
+          address: string | null
+          city: string | null
+          created_at: string | null
+          delivery_phone: string | null
+          email: string | null
+          id: string | null
+          is_active: boolean | null
+          name: string | null
+          phone: string | null
+          postal_code: string | null
+          settings: Json | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          city?: string | null
+          created_at?: string | null
+          delivery_phone?: string | null
+          email?: string | null
+          id?: string | null
+          is_active?: boolean | null
+          name?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          settings?: Json | null
+          updated_at?: string | null
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          created_at?: string | null
+          delivery_phone?: string | null
+          email?: string | null
+          id?: string | null
+          is_active?: boolean | null
+          name?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          settings?: Json | null
+          updated_at?: string | null
         }
         Relationships: []
       }

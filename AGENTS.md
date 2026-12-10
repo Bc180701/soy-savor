@@ -18,3 +18,5 @@
 - Manual and automatic print transport serialize the stored French local slot by order ID to an ISO instant using Europe/Paris DST rules; PHP ticket templates share order-time.php to render that instant or legacy local slots without fixed-hour additions. These endpoint adapters never change stored slots or UI times.
 
 - Promo-code restrictions share the pure booked-slot evaluator in _shared/promoCodeRules and server-only paid-order counts; both cart validation and create-checkout call the same validator so client RLS or stale selections cannot bypass conditions.
+
+- Public restaurant records contain no private Stripe keys and mirror only non-secret fields to the service-only original configuration; guarded synchronization preserves admin settings and Realtime, while all server payment paths prefer per-restaurant runtime secrets before the protected legacy configuration during rotation.

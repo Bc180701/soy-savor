@@ -28,3 +28,7 @@
 - [x] Enforce shared promo rules in the cart and before Stripe, preserve existing defaults, and pass 12 rule tests plus live lunch/evening/wrong-restaurant checks; temporary code deleted, no payment created.
 - [x] Verify desktop/mobile editor with simulated admin save/read-back and actual public code application. Real admin sign-in unavailable on user-managed Supabase; saved-account editor remains unverified.
 - [ ] Publish and upload the updated promo editor to external hosting; hosting access is not available.
+
+- [x] Close public Stripe key access while preserving existing restaurant reads, admin settings and Realtime; deployed all affected payment functions.
+- [x] Verify anonymous denial and both restaurant Stripe checkout pages without submitting payment; 23 tests passed. Replacement keys belong in Supabase Edge Function secrets STRIPE_SECRET_KEY_CHATEAURENARD and STRIPE_SECRET_KEY_ST_MARTIN. Real charged payment/admin sign-in not exercised.
+- [ ] Rotate exposed Stripe provider keys and add replacements to the two Supabase secrets; requires the account owner.

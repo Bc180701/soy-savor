@@ -1,0 +1,1 @@
+CREATE POLICY "No direct client access to private restaurant settings" ON public.restaurants_private FOR ALL TO anon,authenticated USING (false) WITH CHECK (false);

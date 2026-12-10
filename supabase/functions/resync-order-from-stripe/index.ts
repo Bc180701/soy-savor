@@ -1,3 +1,4 @@
+import { resolveStripeKey } from '../_shared/stripeKey.ts';
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
 import Stripe from 'https://esm.sh/stripe@14.21.0';
@@ -40,14 +41,7 @@ serve(async (req) => {
       });
     }
 
-    // Get restaurant-specific Stripe key
-    const { data: restaurant } = await supabase
-      .from('restaurants')
-      .select('settings')
-      .eq('id', order.restaurant_id)
-      .single();
-
-    const stripeKey = (restaurant?.settings as any)?.stripe_secret_key || Deno.env.get('STRIPE_SECRET_KEY');
+    const stripeKey = await resolveStripeKey(supabase, order.restaurant_id);
     if (!stripeKey) {
       return new Response(JSON.stringify({ error: 'No Stripe key' }), {
         status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' }

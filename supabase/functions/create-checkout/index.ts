@@ -1,3 +1,4 @@
+import { resolveStripeKey } from '../_shared/stripeKey.ts';
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
@@ -180,16 +181,8 @@ serve(async (req) => {
       });
     }
 
-    // Utiliser la clé spécifique au restaurant ou la clé par défaut
-    let stripeSecretKey = restaurantData?.settings?.stripe_secret_key;
-    
-    if (!stripeSecretKey) {
-      console.log('⚠️ [STEP 14] Pas de clé spécifique, utilisation clé par défaut');
-      stripeSecretKey = Deno.env.get('STRIPE_SECRET_KEY');
-    } else {
-      console.log('✅ [STEP 14] Clé spécifique au restaurant trouvée');
-    }
-    
+    const stripeSecretKey = await resolveStripeKey(supabase, targetRestaurantId);
+
     if (!stripeSecretKey) {
       console.error('❌ [STEP 15] Aucune clé Stripe disponible');
       return new Response(JSON.stringify({ 
@@ -203,7 +196,7 @@ serve(async (req) => {
 
     // Valider le format de la clé
     if (!stripeSecretKey.startsWith('sk_live_') && !stripeSecretKey.startsWith('sk_test_')) {
-      console.error('❌ [STEP 16] Format de clé invalide:', stripeSecretKey.substring(0, 10) + '...');
+      console.error('❌ [STEP 16] Configuration Stripe invalide');
       return new Response(JSON.stringify({ 
         error: 'Clé Stripe invalide',
         details: 'Format de clé incorrect'

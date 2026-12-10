@@ -1,3 +1,4 @@
+import { resolveStripeKey } from '../_shared/stripeKey.ts';
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
@@ -92,18 +93,12 @@ serve(async (req) => {
     for (const restaurant of restaurants) {
       try {
         console.log(`🔑 Tentative récupération clé Stripe pour ${restaurant.name}...`);
-        const { data: keyData, error: keyError } = await supabase.functions.invoke('get-stripe-key', {
-          body: { restaurantId: restaurant.id }
-        });
-
-        if (keyError || !keyData?.stripeKey) {
-          console.log(`❌ Pas de clé Stripe pour ${restaurant.name}:`, keyError);
-          continue;
-        }
+        const resolvedKey = await resolveStripeKey(supabase, restaurant.id);
+        if (!resolvedKey) continue;
 
         console.log(`✅ Clé Stripe récupérée pour ${restaurant.name}`);
 
-        const testStripe = new Stripe(keyData.stripeKey, {
+        const testStripe = new Stripe(resolvedKey, {
           apiVersion: '2023-10-16',
         });
 
@@ -113,7 +108,7 @@ serve(async (req) => {
           
           // Si on arrive ici sans erreur, c'est la bonne clé
           session = testSession;
-          stripeKey = keyData.stripeKey;
+          stripeKey = resolvedKey;
           detectedRestaurantId = restaurant.id;
           console.log(`✅ Session trouvée avec la clé ${restaurant.name}`);
           break;
