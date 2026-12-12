@@ -10,6 +10,9 @@ export async function resolveStripeKey(client: any, restaurantId: string): Promi
   if (!name) return undefined;
   const configured = Deno.env.get(name);
   if (configured) return configured;
+  // Recovery: a rotated API key saved in the webhook-secret slot by mistake is still that restaurant's key.
+  const misplaced = Deno.env.get(name.replace('STRIPE_SECRET_KEY_', 'STRIPE_WEBHOOK_SECRET_'))?.trim();
+  if (misplaced && /^(sk|rk)_(live|test)_/.test(misplaced)) return misplaced;
   // Keep existing payments working while the exposed provider keys are rotated.
   const { data, error } = await client.from('restaurants_private').select('settings').eq('id', restaurantId).single();
   if (!error && typeof data?.settings?.stripe_secret_key === 'string' && data.settings.stripe_secret_key) {

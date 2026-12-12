@@ -36,4 +36,12 @@ describe('server-only restaurant payment configuration', () => {
     environment.set('STRIPE_SECRET_KEY_ST_MARTIN', 'synthetic-st-martin');
     expect(await resolveStripeKey(clientFor(undefined), stMartin)).toBe('synthetic-st-martin');
   });
+  test('uses a rotated API key saved in the webhook-secret slot before the expired legacy key', async () => {
+    environment.set('STRIPE_WEBHOOK_SECRET_CHATEAURENARD', 'sk_live_synthetic');
+    expect(await resolveStripeKey(clientFor('synthetic-legacy'), chato)).toBe('sk_live_synthetic');
+  });
+  test('never treats a real webhook signing secret as an API key', async () => {
+    environment.set('STRIPE_WEBHOOK_SECRET_ST_MARTIN', 'whsec_synthetic');
+    expect(await resolveStripeKey(clientFor('synthetic-legacy'), stMartin)).toBe('synthetic-legacy');
+  });
 });
