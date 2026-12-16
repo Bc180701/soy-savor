@@ -2,6 +2,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { MenuItem, MenuCategory } from "@/types";
 import { RESTAURANTS } from "./restaurantService";
+import { mergeCarteMenus } from "@/utils/carteMenuMerge";
 import { 
   fetchCategories, 
   insertCategory, 
@@ -10,17 +11,14 @@ import {
   insertProduct 
 } from "@/integrations/supabase/client";
 
-// La page « Notre carte » affiche exactement le menu de la page « Commander » :
-// mêmes catégories, même ordre, mêmes produits actifs, lus en direct dans `products`.
-export const getCarteMenuData = async (restaurantId?: string): Promise<MenuCategory[]> => {
-  const menuData = await getMenuData(restaurantId || RESTAURANTS.CHATEAURENARD);
-  return menuData
-    .map(category => ({
-      ...category,
-      name: category.name.replace(/\s+Rolls$/i, '').trim(),
-      items: category.items.filter(item => item.isNew !== false),
-    }))
-    .filter(category => category.items.length > 0);
+// La page « Notre carte » reprend le menu de « Commander » (mêmes rubriques, même ordre)
+// et affiche un produit dès qu'il est actif dans au moins un des deux restaurants.
+export const getCarteMenuData = async (): Promise<MenuCategory[]> => {
+  const menus = await Promise.all([
+    getMenuData(RESTAURANTS.CHATEAURENARD),
+    getMenuData(RESTAURANTS.ST_MARTIN_DE_CRAU),
+  ]);
+  return mergeCarteMenus(menus);
 };
 
 export const getMenuData = async (restaurantId?: string): Promise<MenuCategory[]> => {

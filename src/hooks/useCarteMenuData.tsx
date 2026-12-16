@@ -11,7 +11,7 @@ const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 const cache = new Map<string, CacheEntry>();
 
 export const useCarteMenuData = (restaurantId?: string) => {
-  const cacheKey = restaurantId || 'default';
+  const cacheKey = 'all';
   const [categories, setCategories] = useState<MenuCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +42,7 @@ export const useCarteMenuData = (restaurantId?: string) => {
       setLoading(true);
       setError(null);
       
-      const data = await getCarteMenuData(restaurantId);
+      const data = await getCarteMenuData();
       
       // Update cache
       cache.set(cacheKey, { data, timestamp: Date.now() });

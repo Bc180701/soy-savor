@@ -19,7 +19,7 @@ const CarteContent = () => {
   const { toast } = useToast();
   const { currentRestaurant } = useRestaurantContext();
   const [activeCategory, setActiveCategory] = useState("");
-  const { categories, loading: isLoading, error, isFromCache } = useCarteMenuData(currentRestaurant?.id);
+  const { categories, loading: isLoading, error, isFromCache } = useCarteMenuData();
   const [isInitializing, setIsInitializing] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [isCategoryChanging, setIsCategoryChanging] = useState(false);
