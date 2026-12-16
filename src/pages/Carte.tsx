@@ -19,7 +19,7 @@ const CarteContent = () => {
   const { toast } = useToast();
   const { currentRestaurant } = useRestaurantContext();
   const [activeCategory, setActiveCategory] = useState("");
-  const { categories, loading: isLoading, error, isFromCache } = useCarteMenuData();
+  const { categories, loading: isLoading, error, isFromCache } = useCarteMenuData(currentRestaurant?.id);
   const [isInitializing, setIsInitializing] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [isCategoryChanging, setIsCategoryChanging] = useState(false);
@@ -38,7 +38,7 @@ const CarteContent = () => {
 
   useEffect(() => {
     // Set the active category to the first one if available
-    if (categories.length > 0 && !activeCategory) {
+    if (categories.length > 0 && !categories.some(c => c.id === activeCategory)) {
       setActiveCategory(categories[0].id);
     }
   }, [categories, activeCategory]);

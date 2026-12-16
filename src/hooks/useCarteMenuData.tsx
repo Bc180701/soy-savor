@@ -8,9 +8,10 @@ interface CacheEntry {
 }
 
 const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
-const cacheRef: { current: CacheEntry | null } = { current: null };
+const cache = new Map<string, CacheEntry>();
 
-export const useCarteMenuData = () => {
+export const useCarteMenuData = (restaurantId?: string) => {
+  const cacheKey = restaurantId || 'default';
   const [categories, setCategories] = useState<MenuCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -23,8 +24,9 @@ export const useCarteMenuData = () => {
 
   const fetchData = async (useCache = true) => {
     // Check cache first
-    if (useCache && isValidCache(cacheRef.current)) {
-      setCategories(cacheRef.current!.data);
+    const cached = cache.get(cacheKey) ?? null;
+    if (useCache && isValidCache(cached)) {
+      setCategories(cached!.data);
       setLoading(false);
       return;
     }
@@ -40,13 +42,10 @@ export const useCarteMenuData = () => {
       setLoading(true);
       setError(null);
       
-      const data = await getCarteMenuData();
+      const data = await getCarteMenuData(restaurantId);
       
       // Update cache
-      cacheRef.current = {
-        data,
-        timestamp: Date.now()
-      };
+      cache.set(cacheKey, { data, timestamp: Date.now() });
       
       setCategories(data);
     } catch (err) {
@@ -64,7 +63,7 @@ export const useCarteMenuData = () => {
   };
 
   const clearCache = () => {
-    cacheRef.current = null;
+    cache.delete(cacheKey);
   };
 
   useEffect(() => {
@@ -75,7 +74,7 @@ export const useCarteMenuData = () => {
         abortControllerRef.current.abort();
       }
     };
-  }, []);
+  }, [cacheKey]);
 
   return {
     categories,
@@ -83,6 +82,6 @@ export const useCarteMenuData = () => {
     error,
     refreshData,
     clearCache,
-    isFromCache: isValidCache(cacheRef.current)
+    isFromCache: isValidCache(cache.get(cacheKey) ?? null)
   };
 };
