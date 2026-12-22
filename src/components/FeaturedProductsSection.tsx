@@ -392,6 +392,17 @@ const ProductCard = ({ product, badgeVariant }: { product: Product, badgeVariant
   );
 };
 
+// Each restaurant has its own copy of a product: keep one card per product name.
+const uniqueByName = (products: Product[], max: number): Product[] => {
+  const seen = new Set<string>();
+  return products.filter((product) => {
+    const key = (product.name || "").trim().toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, max);
+};
+
 const FeaturedProductsSection = () => {
   const [newProducts, setNewProducts] = useState<Product[]>([]);
   const [bestSellerProducts, setBestSellerProducts] = useState<Product[]>([]);
@@ -431,12 +442,12 @@ const FeaturedProductsSection = () => {
           .from('products')
           .select('*, categories(name)')
           .or('is_new.eq.true,is_new.is.null')
-          .limit(3);
+          .limit(12);
         
         if (newError) throw newError;
         if (newProductsData && Array.isArray(newProductsData)) {
           const validProducts = newProductsData.filter(product => product && typeof product === 'object' && !('error' in product));
-          setNewProducts(validProducts as any[]);
+          setNewProducts(uniqueByName(validProducts as any[], 3));
         }
         
         // Fetch best seller products
@@ -445,12 +456,12 @@ const FeaturedProductsSection = () => {
           .select('*, categories(name)')
           .eq('is_best_seller', true)
           .or('is_new.eq.true,is_new.is.null')
-          .limit(3);
+          .limit(12);
         
         if (bestError) throw bestError;
         if (bestSellerData && Array.isArray(bestSellerData)) {
           const validProducts = bestSellerData.filter(product => product && typeof product === 'object' && !('error' in product));
-          setBestSellerProducts(validProducts as any[]);
+          setBestSellerProducts(uniqueByName(validProducts as any[], 3));
         }
         
         // Fetch most popular products - basé sur les prix les plus élevés parmi les produits actifs
@@ -459,12 +470,12 @@ const FeaturedProductsSection = () => {
           .select('*, categories(name)')
           .or('is_new.eq.true,is_new.is.null')
           .order('price', { ascending: false })
-          .limit(4);
+          .limit(16);
         
         if (popularError) throw popularError;
         if (popularData && Array.isArray(popularData)) {
           const validProducts = popularData.filter(product => product && typeof product === 'object' && !('error' in product));
-          setPopularProducts(validProducts as any[]);
+          setPopularProducts(uniqueByName(validProducts as any[], 4));
         }
 
         console.log('📦 Produits récupérés:', {

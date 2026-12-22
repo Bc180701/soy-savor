@@ -115,10 +115,8 @@ const Navbar = () => {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled || location.pathname === "/traiteur"
-          ? "bg-background/95 backdrop-blur-sm shadow-sm py-2"
-          : "bg-transparent py-4"
+      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-background/95 backdrop-blur-sm shadow-sm ${
+        scrolled ? "py-2" : "py-3"
       }`}
     >
       <div className="container mx-auto px-4 flex items-center justify-between">
